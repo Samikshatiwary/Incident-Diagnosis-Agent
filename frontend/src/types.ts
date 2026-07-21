@@ -1,0 +1,64 @@
+// Types mirror the Django REST serializers in backend/incidents/serializers.py.
+// Keep these in sync when the serializers change.
+
+export type IncidentStatus = "received" | "processing" | "diagnosed" | "failed";
+
+export interface AgentStep {
+  agent_name: string;
+  sequence: number;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  duration_ms: number | null;
+  created_at: string;
+}
+
+export interface Hypothesis {
+  root_cause: string;
+  confidence: number;
+  evidence?: unknown[];
+  responsible_commit?: string | null;
+}
+
+export interface Diagnosis {
+  ranked_hypotheses: Hypothesis[];
+  suggested_fix: string;
+  top_confidence: number | null;
+  report_markdown: string;
+  created_at: string;
+}
+
+export interface Incident {
+  id: number;
+  raw_error: string;
+  service: string;
+  status: IncidentStatus;
+  occurred_at: string | null;
+  created_at: string;
+  updated_at: string;
+  steps: AgentStep[];
+  diagnosis: Diagnosis | null;
+}
+
+// Compact row from GET /api/incidents/ (see IncidentListSerializer).
+export interface IncidentRow {
+  id: number;
+  service: string;
+  status: IncidentStatus;
+  created_at: string;
+  step_count: number;
+  top_confidence: number | null;
+}
+
+// Response shape from POST /api/incidents/ (see IncidentListCreateView).
+export interface SubmitResponse {
+  id: number;
+  status: IncidentStatus;
+  detail: string;
+  poll_url: string;
+}
+
+export interface SubmitPayload {
+  raw_error: string;
+  service?: string;
+  occurred_at?: string | null;
+}

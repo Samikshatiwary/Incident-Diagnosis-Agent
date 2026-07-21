@@ -1,0 +1,82 @@
+[
+  {
+    "id": "hist-001",
+    "error_signature": "AttributeError: 'NoneType' object has no attribute 'strip' in users.profile.display_name",
+    "service": "users",
+    "root_cause": "display_name assumed every user record had a nickname, but accounts created via the SSO import path leave nickname null. The attribute access ran before any guard.",
+    "fix_applied": "Check the optional field for None before calling string methods, and fall back to the composed first/last name.",
+    "tags": ["null-deref", "optional-field", "import-path"]
+  },
+  {
+    "id": "hist-002",
+    "error_signature": "IndexError: list index out of range in search.results.build_snippet",
+    "service": "search",
+    "root_cause": "A cursor computation used the exclusive slice bound as an index. On a full page the bound equals len(results), so indexing it walked one past the end.",
+    "fix_applied": "Subtract one from the exclusive bound when indexing, and treat an empty page as a null cursor.",
+    "tags": ["off-by-one", "pagination", "boundary"]
+  },
+  {
+    "id": "hist-003",
+    "error_signature": "OperationalError: could not connect to server: Connection timed out in reporting.warehouse",
+    "service": "reporting",
+    "root_cause": "A configuration change lowered the connection timeout to a value smaller than normal network latency to the warehouse replica, so every connection attempt expired before completing.",
+    "fix_applied": "Restore the timeout to a value above the p99 connection latency and add a lower bound check on the setting.",
+    "tags": ["bad-config", "timeout", "database"]
+  },
+  {
+    "id": "hist-004",
+    "error_signature": "KeyError: 'tracking_number' in shipping.labels.create",
+    "service": "shipping",
+    "root_cause": "The carrier client was updated to emit the renamed field from the provider's v3 API, but a downstream consumer still read the old key. The producer and consumer were changed in separate commits.",
+    "fix_applied": "Align producer and consumer on one field name in the same change, and add a contract test covering the response shape.",
+    "tags": ["broken-api-contract", "field-rename", "cross-module"]
+  },
+  {
+    "id": "hist-005",
+    "error_signature": "RuntimeError: dictionary changed size during iteration in metrics.collector.flush",
+    "service": "metrics",
+    "root_cause": "A lock was removed from the flush path as a performance optimisation. The background flush thread iterated the buffer while request threads were still writing to it.",
+    "fix_applied": "Restore the lock around iteration, or snapshot the keys before mutating.",
+    "tags": ["race-condition", "threading", "lock"]
+  },
+  {
+    "id": "hist-006",
+    "error_signature": "KeyError: 'SMTP_PASSWORD' in notifications.mailer.connect",
+    "service": "notifications",
+    "root_cause": "A rename standardised the environment variable in code, but the deployment environment still defined the old name. The mismatch only surfaced at runtime because the lookup was not defaulted.",
+    "fix_applied": "Revert the code to the deployed name and roll the environment change separately, reading with a default and a clear startup check.",
+    "tags": ["wrong-env-var", "config", "deployment-drift"]
+  },
+  {
+    "id": "hist-007",
+    "error_signature": "TypeError: unsupported operand type(s) for -: 'str' and 'str' in billing.invoice.net_total",
+    "service": "billing",
+    "root_cause": "Decimal casts were removed as 'redundant', but the upstream payload delivers monetary amounts as strings, so the arithmetic operated on raw strings.",
+    "fix_applied": "Restore explicit Decimal coercion at the boundary where external payloads enter the domain.",
+    "tags": ["type-error", "coercion", "money"]
+  },
+  {
+    "id": "hist-008",
+    "error_signature": "TypeError: can't subtract offset-naive and offset-aware datetimes in scheduler.jobs.next_run",
+    "service": "scheduler",
+    "root_cause": "A local-clock call replaced a UTC-aware one. Stored timestamps remained timezone-aware, so subtracting the naive value raised immediately.",
+    "fix_applied": "Always construct timezone-aware UTC datetimes when comparing against stored timestamps.",
+    "tags": ["timezone", "datetime", "naive-aware"]
+  },
+  {
+    "id": "hist-009",
+    "error_signature": "ConnectionError: connection pool exhausted in inventory.sync.pull",
+    "service": "inventory",
+    "root_cause": "A retry loop acquired a new connection per attempt without releasing failures, so a brief upstream outage drained the pool.",
+    "fix_applied": "Use a context manager so connections are released on every path, and cap concurrent retries.",
+    "tags": ["resource-leak", "connection-pool", "retry"]
+  },
+  {
+    "id": "hist-010",
+    "error_signature": "ValueError: Expecting value: line 1 column 1 (char 0) in auth.tokens.decode",
+    "service": "auth",
+    "root_cause": "An error response body was parsed as JSON without checking the status code, so an HTML error page from the gateway hit the JSON decoder.",
+    "fix_applied": "Check the response status and content type before decoding, and log the raw body on failure.",
+    "tags": ["parse-error", "error-handling", "content-type"]
+  }
+]

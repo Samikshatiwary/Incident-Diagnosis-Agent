@@ -1,0 +1,15 @@
+{
+  "bug_id": "wrong-env-var-payment-key",
+  "bug_class": "wrong-env-var",
+  "service": "common",
+  "responsible_commit": "0cd1724e3ac632fb135aea411016c41362beaf87",
+  "responsible_file": "common/config.py",
+  "expected_root_cause_keywords": [
+    "env",
+    "environment",
+    "payment_api_key",
+    "payments_api_key",
+    "name"
+  ],
+  "expected_fix_summary": "The deployed environment defines PAYMENT_API_KEY; revert the rename or update the environment."
+}

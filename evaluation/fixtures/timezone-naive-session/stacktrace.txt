@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/app/users/session.py", line 11, in is_expired
+    return (now - session.created_at) > SESSION_TTL
+TypeError: can't subtract offset-naive and offset-aware datetimes

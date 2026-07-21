@@ -1,0 +1,21 @@
+# --- Week 1: API + DB ---
+Django==5.0.6
+djangorestframework==3.15.1
+psycopg[binary]==3.1.19
+django-environ==0.11.2
+gunicorn==22.0.0
+
+# --- Week 2: async jobs + agents (uncomment/install when you reach Week 2) ---
+celery==5.4.0
+redis==5.0.4
+langgraph==0.1.5
+# LLM provider. Swapping providers means changing agents/llm.py only —
+# the six agent nodes never import an SDK directly.
+google-genai>=1.0.0
+
+# --- Week 3: vector store ---
+# Thin HTTP client only: the Chroma server runs as its own container and we
+# supply embeddings ourselves, so the full package's local-inference deps
+# (onnxruntime, tokenizers) would be dead weight.
+# 1.x required — 0.5.x breaks on NumPy 2 (`np.float_` removal).
+chromadb-client>=1.0.0

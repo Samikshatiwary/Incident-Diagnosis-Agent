@@ -1,0 +1,14 @@
+{
+  "bug_id": "null-deref-cart",
+  "bug_class": "null-deref",
+  "service": "orders",
+  "responsible_commit": "37b7f0d9dad0a13106ad9abec8dffd48273b1206",
+  "responsible_file": "orders/checkout.py",
+  "expected_root_cause_keywords": [
+    "cart",
+    "none",
+    "null",
+    "guard"
+  ],
+  "expected_fix_summary": "Restore the `if cart is None` guard in calculate_total so an absent cart returns Decimal('0')."
+}

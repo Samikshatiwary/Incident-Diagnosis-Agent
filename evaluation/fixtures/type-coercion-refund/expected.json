@@ -1,0 +1,16 @@
+{
+  "bug_id": "type-coercion-refund",
+  "bug_class": "type-error",
+  "service": "payments",
+  "responsible_commit": "9926242a531d38c4edbcdfe9c0a2bbc37f80d78c",
+  "responsible_file": "payments/refunds.py",
+  "expected_root_cause_keywords": [
+    "decimal",
+    "string",
+    "str",
+    "cast",
+    "coercion",
+    "type"
+  ],
+  "expected_fix_summary": "Restore the Decimal() casts \u2014 the gateway delivers amount and fee as strings."
+}

@@ -1,0 +1,12 @@
+{
+  "cases": [
+    "null-deref-cart",
+    "off-by-one-pagination",
+    "bad-config-db-timeout",
+    "broken-contract-txn-id",
+    "race-cache-evict",
+    "wrong-env-var-payment-key",
+    "type-coercion-refund",
+    "timezone-naive-session"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "bug_id": "timezone-naive-session",
+  "bug_class": "timezone",
+  "service": "users",
+  "responsible_commit": "8725d1021d9a71784e62ddccf6aab02d66b8a0e6",
+  "responsible_file": "users/session.py",
+  "expected_root_cause_keywords": [
+    "timezone",
+    "naive",
+    "aware",
+    "utc",
+    "datetime"
+  ],
+  "expected_fix_summary": "Restore datetime.now(timezone.utc); created_at is timezone-aware so `now` must be too."
+}

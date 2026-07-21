@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/app/payments/gateway.py", line 7, in charge
+    api_key = payment_api_key()
+  File "/app/common/config.py", line 21, in payment_api_key
+    return os.environ["PAYMENTS_API_KEY"]
+  File "/usr/local/lib/python3.12/os.py", line 679, in __getitem__
+    raise KeyError(key) from None
+KeyError: 'PAYMENTS_API_KEY'

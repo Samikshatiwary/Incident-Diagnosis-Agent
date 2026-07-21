@@ -1,0 +1,15 @@
+{
+  "bug_id": "broken-contract-txn-id",
+  "bug_class": "broken-api-contract",
+  "service": "payments",
+  "responsible_commit": "e6b19e7c877d9393dc3a35b6b7d0c109b0390ddc",
+  "responsible_file": "payments/gateway.py",
+  "expected_root_cause_keywords": [
+    "transaction_id",
+    "txn_id",
+    "contract",
+    "rename",
+    "key"
+  ],
+  "expected_fix_summary": "gateway.charge now emits 'txn_id' but refunds.process still reads 'transaction_id'. Align the two."
+}

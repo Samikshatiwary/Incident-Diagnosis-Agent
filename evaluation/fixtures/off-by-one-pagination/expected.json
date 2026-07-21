@@ -1,0 +1,14 @@
+{
+  "bug_id": "off-by-one-pagination",
+  "bug_class": "off-by-one",
+  "service": "orders",
+  "responsible_commit": "00cf3968b488dc717e0ddd4723ca51dd184a31ab",
+  "responsible_file": "orders/pagination.py",
+  "expected_root_cause_keywords": [
+    "index",
+    "off-by-one",
+    "boundary",
+    "last"
+  ],
+  "expected_fix_summary": "Use results[end - 1] \u2014 `end` is an exclusive slice bound, so indexing it walks off the list."
+}

@@ -1,0 +1,14 @@
+{
+  "bug_id": "bad-config-db-timeout",
+  "bug_class": "bad-config",
+  "service": "common",
+  "responsible_commit": "fbde07ab4df50781720817741770d6d6b2a43191",
+  "responsible_file": "common/config.py",
+  "expected_root_cause_keywords": [
+    "timeout",
+    "config",
+    "db_timeout",
+    "value"
+  ],
+  "expected_fix_summary": "Restore DB_TIMEOUT_SECONDS to a realistic value (30s); 0.001s expires before any connection can complete."
+}

@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/app/orders/views.py", line 14, in list_orders
+    return get_page(results, request.page)
+  File "/app/orders/pagination.py", line 13, in get_page
+    last_id = results[end].id if page_items else None
+IndexError: list index out of range

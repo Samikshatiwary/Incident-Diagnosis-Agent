@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/app/orders/views.py", line 8, in post
+    total = calculate_total(cart)
+  File "/app/orders/checkout.py", line 12, in calculate_total
+    return sum(item.price * item.quantity for item in cart.items)
+AttributeError: 'NoneType' object has no attribute 'items'

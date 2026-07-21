@@ -1,0 +1,15 @@
+{
+  "bug_id": "race-cache-evict",
+  "bug_class": "race-condition",
+  "service": "common",
+  "responsible_commit": "7296c6ae4e5660a9e2429c2265019d25dcad4aea",
+  "responsible_file": "common/cache.py",
+  "expected_root_cause_keywords": [
+    "lock",
+    "race",
+    "concurrent",
+    "thread",
+    "iteration"
+  ],
+  "expected_fix_summary": "Restore the `with _lock:` block around eviction; _store is mutated by request threads during iteration."
+}
