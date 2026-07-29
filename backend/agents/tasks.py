@@ -8,6 +8,7 @@ import logging as stdlib_logging
 
 from celery import shared_task
 
+from agents import events
 from agents.graph import build_graph
 from incidents.models import Diagnosis, HistoricalIncident, Incident, IncidentFeedback
 
@@ -21,6 +22,7 @@ def run_diagnosis_pipeline(incident_id: int) -> dict:
 
     incident.status = Incident.Status.PROCESSING
     incident.save(update_fields=["status", "updated_at"])
+    events.publish(incident_id, "pipeline_started")
 
     try:
         graph = build_graph()
@@ -31,11 +33,12 @@ def run_diagnosis_pipeline(incident_id: int) -> dict:
                 "service": incident.service,
             }
         )
-    except Exception:
+    except Exception as exc:
         # Mark the incident failed so the UI reflects reality, then re-raise so
         # the failure shows up in Celery's logs rather than being swallowed.
         incident.status = Incident.Status.FAILED
         incident.save(update_fields=["status", "updated_at"])
+        events.publish(incident_id, "pipeline_failed", error=f"{type(exc).__name__}: {exc}")
         logger.exception("Diagnosis pipeline failed for incident %s", incident_id)
         raise
 
@@ -63,6 +66,13 @@ def run_diagnosis_pipeline(incident_id: int) -> dict:
 
     incident.status = Incident.Status.DIAGNOSED
     incident.save(update_fields=["status", "service", "updated_at"])
+    events.publish(
+        incident_id,
+        "pipeline_completed",
+        status=incident.status,
+        top_confidence=top_confidence,
+        hypotheses=len(hypotheses),
+    )
 
     return {"incident_id": incident.id, "hypotheses": len(hypotheses)}
 

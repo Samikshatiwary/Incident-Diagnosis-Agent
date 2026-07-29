@@ -210,6 +210,13 @@ Historical Incident agent — which the ablation showed contributed little on th
 synthetic seed data — gets materially more useful the more the system is used.
 Postgres and Chroma are kept in sync, and promotion is idempotent per incident.
 
+**Live progress streams across process boundaries.** The pipeline runs in the
+Celery worker, but the browser is connected to the web process. Per-agent progress
+is relayed worker → Redis pub/sub → web → browser via Server-Sent Events, so the
+dashboard shows each agent light up in real time. It is a pure enhancement layered
+over the reasoning trail in Postgres: publishing is best-effort, and the client
+falls back to polling if the stream drops, so a lost event never blocks a result.
+
 **The evaluation harness scores the baseline independently of the agent.** An early
 version marked the baseline as a miss whenever the agent errored — which would have
 flattered the comparison. Fixed before any numbers were reported.

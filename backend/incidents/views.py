@@ -7,11 +7,16 @@ Week 1 API surface.
 Submitting returns immediately; the LangGraph pipeline runs in a Celery worker
 and the client polls the detail endpoint for results.
 """
+import json
+import time
+
+from django.http import StreamingHttpResponse
 from rest_framework import status
 from rest_framework.generics import RetrieveAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from agents import events
 from agents.tasks import promote_feedback_to_kb, run_diagnosis_pipeline
 
 from .models import Incident, IncidentFeedback
@@ -70,6 +75,83 @@ class IncidentDetailView(RetrieveAPIView):
         .select_related("diagnosis", "feedback")
     )
     serializer_class = IncidentDetailSerializer
+
+
+STREAM_TIMEOUT_SECONDS = 180
+STREAM_HEARTBEAT_SECONDS = 5
+_TERMINAL_STATUSES = {
+    Incident.Status.DIAGNOSED,
+    Incident.Status.FAILED,
+    Incident.Status.RESOLVED,
+}
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
+
+
+def incident_stream(request, pk):
+    """
+    Server-Sent Events stream of an incident's pipeline progress.
+
+    Plain Django view (not DRF) so the streaming response bypasses content
+    negotiation. Relays agent_started / agent_completed / pipeline_* events
+    published to Redis by the worker. Sends a snapshot of already-completed
+    steps first, so a client that connects mid-run still sees prior progress.
+    """
+
+    def event_stream():
+        pubsub = events.client().pubsub()
+        pubsub.subscribe(events.channel(int(pk)))
+        try:
+            try:
+                incident = Incident.objects.prefetch_related("steps").get(pk=pk)
+            except Incident.DoesNotExist:
+                yield _sse({"type": "error", "detail": "Incident not found."})
+                return
+
+            # Snapshot: steps that already finished before this client connected.
+            yield _sse(
+                {
+                    "type": "snapshot",
+                    "status": incident.status,
+                    "steps": [
+                        {"agent": s.agent_name, "sequence": s.sequence, "duration_ms": s.duration_ms}
+                        for s in incident.steps.all()
+                    ],
+                }
+            )
+            # Already finished? Tell the client and stop — nothing left to stream.
+            if incident.status in _TERMINAL_STATUSES:
+                yield _sse({"type": "pipeline_completed", "status": incident.status})
+                return
+
+            deadline = time.monotonic() + STREAM_TIMEOUT_SECONDS
+            while time.monotonic() < deadline:
+                message = pubsub.get_message(
+                    ignore_subscribe_messages=True, timeout=STREAM_HEARTBEAT_SECONDS
+                )
+                if message is None:
+                    yield ": keepalive\n\n"  # comment line keeps the connection open
+                    continue
+                data = message["data"]
+                yield f"data: {data}\n\n"
+                try:
+                    event_type = json.loads(data).get("type")
+                except (json.JSONDecodeError, TypeError):
+                    continue
+                if event_type in ("pipeline_completed", "pipeline_failed"):
+                    return
+        finally:
+            try:
+                pubsub.close()
+            except Exception:  # noqa: BLE001 - closing best-effort
+                pass
+
+    response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"  # disable proxy buffering (nginx)
+    return response
 
 
 class IncidentFeedbackView(APIView):

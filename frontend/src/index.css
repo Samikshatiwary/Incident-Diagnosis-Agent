@@ -276,6 +276,59 @@ h2 {
   font-size: 0.95rem;
 }
 
+/* Live progress (SSE) */
+.live {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.live-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: opacity 0.2s;
+}
+.live-icon {
+  width: 1.1rem;
+  text-align: center;
+  font-size: 0.8rem;
+}
+.live-label {
+  flex: 1;
+}
+.live-done {
+  border-left: 3px solid var(--green);
+}
+.live-done .live-icon {
+  color: var(--green);
+}
+.live-running {
+  border-left: 3px solid var(--amber);
+}
+.live-running .live-icon {
+  color: var(--amber);
+  animation: live-pulse 1s ease-in-out infinite;
+}
+.live-pending {
+  opacity: 0.45;
+}
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
 /* Feedback loop */
 .feedback-form select {
   background: var(--panel);
