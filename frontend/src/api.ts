@@ -2,6 +2,7 @@
 // Requests go to /api/... and Vite's dev proxy forwards them to the backend.
 
 import type {
+  Analytics,
   Feedback,
   FeedbackPayload,
   Incident,
@@ -43,6 +44,11 @@ export async function getIncident(id: number): Promise<Incident> {
 export async function listIncidents(): Promise<IncidentRow[]> {
   const res = await fetch(`${BASE}/incidents/`);
   return handle<IncidentRow[]>(res);
+}
+
+export async function getAnalytics(): Promise<Analytics> {
+  const res = await fetch(`${BASE}/analytics/`);
+  return handle<Analytics>(res);
 }
 
 export interface FeedbackResponse extends Feedback {

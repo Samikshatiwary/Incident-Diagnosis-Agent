@@ -66,6 +66,17 @@ export interface Incident {
   feedback: Feedback | null;
 }
 
+// GET /api/analytics/ (see incidents/analytics.py).
+export interface Analytics {
+  totals: { incidents: number; resolved: number; resolution_rate: number };
+  by_status: Record<string, number>;
+  by_service: { service: string; count: number }[];
+  mean_confidence: number | null;
+  avg_pipeline_ms: number;
+  agent_timings: { agent: string; avg_ms: number; runs: number }[];
+  recurring: { signature: string; count: number; last_seen: string | null }[];
+}
+
 // Compact row from GET /api/incidents/ (see IncidentListSerializer).
 export interface IncidentRow {
   id: number;

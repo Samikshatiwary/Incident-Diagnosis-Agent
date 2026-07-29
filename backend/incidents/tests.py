@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Incident, IncidentFeedback
+from .models import AgentStep, Diagnosis, Incident, IncidentFeedback
 
 
 # Submitting dispatches a Celery task; patch it so tests don't need a broker.
@@ -55,6 +55,35 @@ class IncidentSubmitTests(APITestCase):
         self.assertEqual(resp.data["steps"], [])
         self.assertIsNone(resp.data["diagnosis"])
         self.assertIsNone(resp.data["feedback"])
+
+
+class AnalyticsTests(APITestCase):
+    def test_recurrence_and_totals(self):
+        sig = "AttributeError: NoneType has no attribute 'items' in orders.checkout"
+        # Two incidents share one signature (recurring); a third is unique.
+        for _ in range(2):
+            inc = Incident.objects.create(raw_error="boom", service="orders",
+                                          status=Incident.Status.DIAGNOSED)
+            AgentStep.objects.create(incident=inc, agent_name="ingest", sequence=1,
+                                     output={"error_signature": sig}, duration_ms=100)
+        lone = Incident.objects.create(raw_error="x", service="payments",
+                                       status=Incident.Status.DIAGNOSED)
+        AgentStep.objects.create(incident=lone, agent_name="ingest", sequence=1,
+                                 output={"error_signature": "unique sig"}, duration_ms=100)
+        Diagnosis.objects.create(incident=lone, ranked_hypotheses=[], top_confidence=0.9)
+
+        resp = self.client.get(reverse("analytics"))
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        data = resp.data
+
+        self.assertEqual(data["totals"]["incidents"], 3)
+        # Only the twice-seen signature is "recurring".
+        self.assertEqual(len(data["recurring"]), 1)
+        self.assertEqual(data["recurring"][0]["count"], 2)
+        self.assertEqual(data["recurring"][0]["signature"], sig)
+        services = {r["service"]: r["count"] for r in data["by_service"]}
+        self.assertEqual(services["orders"], 2)
+        self.assertEqual(services["payments"], 1)
 
 
 @patch("incidents.views.promote_feedback_to_kb.delay")

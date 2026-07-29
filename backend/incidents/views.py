@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 from agents import events
 from agents.tasks import promote_feedback_to_kb, run_diagnosis_pipeline
 
+from .analytics import compute_analytics
 from .models import Incident, IncidentFeedback
 from .serializers import (
     FeedbackSerializer,
@@ -75,6 +76,13 @@ class IncidentDetailView(RetrieveAPIView):
         .select_related("diagnosis", "feedback")
     )
     serializer_class = IncidentDetailSerializer
+
+
+class AnalyticsView(APIView):
+    """Aggregated operational metrics + recurring-error detection for the dashboard."""
+
+    def get(self, request):
+        return Response(compute_analytics())
 
 
 STREAM_TIMEOUT_SECONDS = 180
