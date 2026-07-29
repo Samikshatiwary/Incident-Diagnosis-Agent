@@ -9,7 +9,7 @@ import logging as stdlib_logging
 from celery import shared_task
 
 from agents.graph import build_graph
-from incidents.models import Diagnosis, Incident
+from incidents.models import Diagnosis, HistoricalIncident, Incident, IncidentFeedback
 
 logger = stdlib_logging.getLogger(__name__)
 
@@ -65,3 +65,68 @@ def run_diagnosis_pipeline(incident_id: int) -> dict:
     incident.save(update_fields=["status", "service", "updated_at"])
 
     return {"incident_id": incident.id, "hypotheses": len(hypotheses)}
+
+
+def _error_signature_for(incident: Incident) -> str:
+    """Reuse the Ingest agent's normalized signature; fall back to the raw error."""
+    ingest_step = (
+        incident.steps.filter(agent_name="ingest").order_by("-created_at").first()
+    )
+    if ingest_step:
+        signature = (ingest_step.output or {}).get("error_signature")
+        if signature:
+            return signature
+    return incident.raw_error.strip().splitlines()[-1][:200] if incident.raw_error else "unknown error"
+
+
+@shared_task(name="agents.promote_feedback_to_kb")
+def promote_feedback_to_kb(feedback_id: int) -> dict:
+    """
+    Fold a confirmed resolution into the historical knowledge base.
+
+    Writes a HistoricalIncident row (Postgres) and upserts the same entry into
+    Chroma, so future similar incidents retrieve this real fix. Idempotent: keyed
+    on a stable id per incident, so re-submitting feedback updates in place.
+    """
+    from agents import vectorstore  # local import: Chroma is optional at import time
+
+    feedback = IncidentFeedback.objects.select_related("incident").get(pk=feedback_id)
+    incident = feedback.incident
+
+    if not feedback.is_resolution:
+        logger.info("Feedback %s has no root cause + fix; not promoting.", feedback_id)
+        return {"promoted": False, "reason": "not a resolution"}
+
+    signature = _error_signature_for(incident)
+    entry = {
+        "id": f"fb-{incident.id}",
+        "error_signature": signature,
+        "service": incident.service or "unknown",
+        "root_cause": feedback.actual_root_cause.strip(),
+        "fix_applied": feedback.actual_fix.strip(),
+        "tags": ["feedback", feedback.verdict],
+        "source": "feedback",
+    }
+
+    # Postgres mirror, so the two stores stay in sync.
+    HistoricalIncident.objects.update_or_create(
+        error_signature=signature,
+        defaults={
+            "service": entry["service"],
+            "root_cause": entry["root_cause"],
+            "fix_applied": entry["fix_applied"],
+            "tags": entry["tags"],
+        },
+    )
+
+    try:
+        vectorstore.upsert_incident(entry)
+    except vectorstore.VectorStoreUnavailable as exc:
+        # Leave promoted_to_kb False so it can be retried once Chroma is up.
+        logger.warning("Could not promote feedback %s to Chroma: %s", feedback_id, exc)
+        return {"promoted": False, "reason": str(exc)}
+
+    feedback.promoted_to_kb = True
+    feedback.save(update_fields=["promoted_to_kb", "updated_at"])
+    logger.info("Promoted feedback %s to knowledge base (signature: %s)", feedback_id, signature)
+    return {"promoted": True, "signature": signature}

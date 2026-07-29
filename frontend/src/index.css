@@ -154,6 +154,10 @@ h2 {
   background: rgba(217, 83, 79, 0.15);
   color: var(--red);
 }
+.badge-resolved {
+  background: rgba(46, 165, 103, 0.22);
+  color: var(--green);
+}
 
 /* Forms */
 .form {
@@ -270,4 +274,45 @@ h2 {
 }
 .hypothesis-cause {
   font-size: 0.95rem;
+}
+
+/* Feedback loop */
+.feedback-form select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.6rem;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+.feedback-row {
+  display: flex;
+  gap: 1rem;
+}
+.feedback-row label {
+  flex: 1;
+}
+.feedback-existing {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+}
+.feedback-existing p {
+  margin: 0.4rem 0;
+  font-size: 0.9rem;
+}
+.feedback-verdict {
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.kb-badge {
+  margin-top: 0.6rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.kb-badge.kb-on {
+  color: var(--green);
 }

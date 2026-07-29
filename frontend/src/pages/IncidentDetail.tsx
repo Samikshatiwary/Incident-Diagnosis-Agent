@@ -5,6 +5,7 @@ import type { Incident } from "../types";
 import StatusBadge from "../components/StatusBadge";
 import AgentTrail from "../components/AgentTrail";
 import DiagnosisPanel from "../components/DiagnosisPanel";
+import FeedbackForm from "../components/FeedbackForm";
 
 // While an incident is still processing, poll so the reasoning trail and
 // diagnosis appear as the pipeline completes (relevant once Week 2 lands).
@@ -16,6 +17,7 @@ export default function IncidentDetail() {
   const incidentId = Number(id);
   const [incident, setIncident] = useState<Incident | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const timer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export default function IncidentDetail() {
       cancelled = true;
       if (timer.current) window.clearTimeout(timer.current);
     };
-  }, [incidentId]);
+  }, [incidentId, reloadKey]);
 
   if (error) return <div className="error">Failed to load incident: {error}</div>;
   if (!incident) return <div className="muted">Loading…</div>;
@@ -73,6 +75,19 @@ export default function IncidentDetail() {
         <h2>Diagnosis</h2>
         <DiagnosisPanel diagnosis={incident.diagnosis} status={incident.status} />
       </section>
+
+      {(incident.status === "diagnosed" ||
+        incident.status === "resolved" ||
+        incident.feedback) && (
+        <section>
+          <h2>Resolution &amp; feedback</h2>
+          <FeedbackForm
+            incidentId={incident.id}
+            existing={incident.feedback}
+            onResolved={() => setReloadKey((k) => k + 1)}
+          />
+        </section>
+      )}
     </div>
   );
 }

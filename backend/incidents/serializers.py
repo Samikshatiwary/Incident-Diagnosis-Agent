@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import AgentStep, Diagnosis, Incident
+from .models import AgentStep, Diagnosis, Incident, IncidentFeedback
 
 
 class IncidentSubmitSerializer(serializers.Serializer):
@@ -49,11 +49,30 @@ class DiagnosisSerializer(serializers.ModelSerializer):
         ]
 
 
+class FeedbackSerializer(serializers.ModelSerializer):
+    """Read/write serializer for a resolution recorded against an incident."""
+
+    class Meta:
+        model = IncidentFeedback
+        fields = [
+            "verdict",
+            "actual_root_cause",
+            "actual_fix",
+            "responsible_commit",
+            "resolved_by",
+            "promoted_to_kb",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["promoted_to_kb", "created_at", "updated_at"]
+
+
 class IncidentDetailSerializer(serializers.ModelSerializer):
-    """Full incident view: status, the reasoning trail, and the final diagnosis."""
+    """Full incident view: status, the reasoning trail, diagnosis, and feedback."""
 
     steps = AgentStepSerializer(many=True, read_only=True)
     diagnosis = DiagnosisSerializer(read_only=True)
+    feedback = FeedbackSerializer(read_only=True)
 
     class Meta:
         model = Incident
@@ -67,4 +86,5 @@ class IncidentDetailSerializer(serializers.ModelSerializer):
             "updated_at",
             "steps",
             "diagnosis",
+            "feedback",
         ]

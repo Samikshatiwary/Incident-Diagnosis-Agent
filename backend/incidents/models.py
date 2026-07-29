@@ -18,6 +18,8 @@ class Incident(models.Model):
         PROCESSING = "processing", "Processing"
         DIAGNOSED = "diagnosed", "Diagnosed"
         FAILED = "failed", "Failed"
+        # Set once a human confirms the resolution via feedback.
+        RESOLVED = "resolved", "Resolved"
 
     raw_error = models.TextField(help_text="The raw error message or stack trace as submitted.")
     service = models.CharField(max_length=255, blank=True, help_text="Service name, if known/parsed.")
@@ -79,6 +81,50 @@ class Diagnosis(models.Model):
 
     def __str__(self):
         return f"Diagnosis(incident={self.incident_id}, top_confidence={self.top_confidence})"
+
+
+class IncidentFeedback(models.Model):
+    """
+    A human's verdict on a diagnosis, plus what actually resolved the incident.
+
+    This closes the loop: when an engineer records the real root cause and fix,
+    that resolution is promoted into the historical knowledge base (Chroma), so
+    future similar incidents retrieve a real prior fix instead of nothing. The
+    Historical Incident agent gets better the more the system is used.
+    """
+
+    class Verdict(models.TextChoices):
+        CORRECT = "correct", "Top diagnosis was correct"
+        PARTIAL = "partial", "Partially correct"
+        WRONG = "wrong", "Diagnosis was wrong"
+
+    # One confirmed resolution per incident; re-submitting updates it.
+    incident = models.OneToOneField(
+        Incident, on_delete=models.CASCADE, related_name="feedback"
+    )
+    verdict = models.CharField(max_length=20, choices=Verdict.choices)
+    actual_root_cause = models.TextField(
+        blank=True, help_text="What actually went wrong (used to seed the knowledge base)."
+    )
+    actual_fix = models.TextField(
+        blank=True, help_text="What actually fixed it (used to seed the knowledge base)."
+    )
+    responsible_commit = models.CharField(
+        max_length=64, blank=True, help_text="The real culprit commit, if known."
+    )
+    resolved_by = models.CharField(max_length=255, blank=True)
+    # True once this resolution has been embedded into the vector store.
+    promoted_to_kb = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Feedback(incident={self.incident_id}, verdict={self.verdict})"
+
+    @property
+    def is_resolution(self) -> bool:
+        """A resolution worth learning from needs both a root cause and a fix."""
+        return bool(self.actual_root_cause.strip() and self.actual_fix.strip())
 
 
 class HistoricalIncident(models.Model):

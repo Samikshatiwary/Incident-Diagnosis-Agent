@@ -5,6 +5,7 @@ const LABELS: Record<IncidentStatus, string> = {
   processing: "Processing",
   diagnosed: "Diagnosed",
   failed: "Failed",
+  resolved: "Resolved",
 };
 
 export default function StatusBadge({ status }: { status: IncidentStatus }) {

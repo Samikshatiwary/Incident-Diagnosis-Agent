@@ -29,6 +29,26 @@ services:
       timeout: 5s
       retries: 5
 
+  # Web UI for browsing tables and running SQL against the Postgres above.
+  # Optional dev tool - start it with:  docker compose --profile tools up -d pgadmin
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      # Skip the extra "master password" prompt; this is a local dev tool.
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmindata:/var/lib/pgadmin
+      # Pre-registers the database connection so there is nothing to fill in.
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["tools"]
+
   redis:
     image: redis:7
     ports:
@@ -102,3 +122,4 @@ services:
 volumes:
   pgdata:
   chromadata:
+  pgadmindata:

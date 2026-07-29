@@ -39,14 +39,17 @@ POST /api/incidents/  ──►  Postgres (Incident)  ──►  Celery task
         LangGraph pipeline — each node persists an AgentStep row:
 
         Ingest ──► Deploy Correlator ──► Code Context ──► Historical Incident
-                                                                │
-                                                                ▼
-                                              Diagnosis ──► Reporter
-                                                        │
-                                                        ▼
-                              Diagnosis (ranked hypotheses + confidence)
-
-GET /api/incidents/<id>/  ◄── status + full reasoning trail + diagnosis
+                                                                │         ▲
+                                                                ▼         │ retrieves
+                                              Diagnosis ──► Reporter      │ real fixes
+                                                        │                 │
+                                                        ▼                 │
+                              Diagnosis (ranked hypotheses + confidence)  │
+                                                        │                 │
+GET /api/incidents/<id>/  ◄── status + reasoning trail + diagnosis        │
+                                                        │                 │
+POST /api/incidents/<id>/feedback/  ──► engineer records the real fix ────┘
+                                        (embedded into the knowledge base)
 ```
 
 ### The six agents
@@ -196,7 +199,16 @@ itself at 0.5 and stated what was missing.
 **Failures degrade instead of exploding.** A missing git repo becomes *absent
 evidence* (and lower confidence), not a crashed pipeline. The Reporter falls back
 to a deterministic template if narrative generation fails, so a formatting error
-never discards a computed diagnosis.
+never discards a computed diagnosis. When a model provider silently changes a
+parameter's validity, the LLM layer detects the rejection and retries without the
+offending option rather than failing the pipeline.
+
+**A closed feedback loop makes it self-improving.** An engineer records the real
+root cause and fix for an incident; that resolution is embedded into the vector
+knowledge base, so future similar incidents retrieve a *real* prior fix. The
+Historical Incident agent — which the ablation showed contributed little on the
+synthetic seed data — gets materially more useful the more the system is used.
+Postgres and Chroma are kept in sync, and promotion is idempotent per incident.
 
 **The evaluation harness scores the baseline independently of the agent.** An early
 version marked the baseline as a miss whenever the agent errored — which would have
@@ -212,9 +224,11 @@ Stated plainly, because a benchmark without caveats isn't trustworthy:
   precision into the difference between 7/8 and 6/8.
 - **The bugs are synthetic**, authored to be realistic but not drawn from real
   production incidents.
-- **The historical knowledge base is synthetic too** — 10 hand-written prior
+- **The historical knowledge base starts synthetic** — 10 hand-written prior
   incidents, deliberately covering the same *failure classes* as the benchmark
-  but in different services, so no fixture's answer is retrievable.
+  but in different services, so no fixture's answer is retrievable. The feedback
+  loop grows it with real resolutions over time, but the reported numbers were
+  measured on the synthetic seed only.
 - **The "correct file" metric is crude.** It substring-matches a filename in the
   diagnosis text, so a correct diagnosis phrased differently can score a miss.
 - **Evaluation bypasses HTTP + Celery**, invoking the pipeline directly. The

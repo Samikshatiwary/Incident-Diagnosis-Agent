@@ -84,10 +84,13 @@ def _generate(system: str, user: str, temperature: float, *, json_mode: bool):
         except (genai_errors.ServerError, genai_errors.ClientError) as exc:
             status = _status_code(exc)
 
-            # Model doesn't accept a thinking budget: drop it and retry once.
+            # thinking_config is the only advanced arg we send that a model may
+            # reject. On ANY 400 while it's enabled, drop it and retry once — the
+            # rejection message is often generic ("invalid argument"), so we can't
+            # rely on it naming "thinking". Self-heals across model changes.
             global _supports_thinking
-            if status == 400 and _supports_thinking and "thinking" in str(exc).lower():
-                logger.warning("Model %s rejects thinking_config; disabling it.", settings.GEMINI_MODEL)
+            if status == 400 and _supports_thinking:
+                logger.warning("Model %s rejected the request; retrying without thinking_config.", settings.GEMINI_MODEL)
                 _supports_thinking = False
                 config = _build_config(system, temperature, json_mode=json_mode)
                 continue

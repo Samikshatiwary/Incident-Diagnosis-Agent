@@ -52,6 +52,34 @@ def document_text(entry: dict) -> str:
     return f"{entry['error_signature']}\nRoot cause: {entry['root_cause']}"
 
 
+def upsert_incident(entry: dict) -> None:
+    """
+    Add or update a single incident in the collection.
+
+    Used by the feedback loop to fold real resolutions into the knowledge base.
+    Upsert keyed on the stable `id` means re-submitting feedback for the same
+    incident updates its entry rather than creating a duplicate.
+    """
+    collection = get_collection(create=True)
+    document = document_text(entry)
+    embedding = embed([document])[0]
+    collection.upsert(
+        ids=[entry["id"]],
+        embeddings=[embedding],
+        documents=[document],
+        metadatas=[
+            {
+                "error_signature": entry["error_signature"],
+                "service": entry.get("service", ""),
+                "root_cause": entry["root_cause"],
+                "fix_applied": entry["fix_applied"],
+                "tags": ", ".join(entry.get("tags", [])),
+                "source": entry.get("source", "feedback"),
+            }
+        ],
+    )
+
+
 def search(query_text: str, n_results: int = 3) -> list[dict]:
     """Find past incidents whose signature resembles `query_text`."""
     collection = get_collection()

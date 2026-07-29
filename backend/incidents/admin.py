@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AgentStep, Diagnosis, HistoricalIncident, Incident
+from .models import AgentStep, Diagnosis, HistoricalIncident, Incident, IncidentFeedback
 
 
 class AgentStepInline(admin.TabularInline):
@@ -33,3 +33,9 @@ class DiagnosisAdmin(admin.ModelAdmin):
 class HistoricalIncidentAdmin(admin.ModelAdmin):
     list_display = ("id", "service", "error_signature", "created_at")
     search_fields = ("error_signature", "root_cause", "service")
+
+
+@admin.register(IncidentFeedback)
+class IncidentFeedbackAdmin(admin.ModelAdmin):
+    list_display = ("id", "incident", "verdict", "promoted_to_kb", "created_at")
+    list_filter = ("verdict", "promoted_to_kb")

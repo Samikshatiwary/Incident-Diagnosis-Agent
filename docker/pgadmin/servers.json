@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Incident Diagnosis Agent",
+      "Group": "Servers",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "incident_agent",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "Host is 'db' (the Compose service name), not localhost - pgAdmin connects over the Docker network."
+    }
+  }
+}
