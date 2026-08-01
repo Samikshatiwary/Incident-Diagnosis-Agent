@@ -1,0 +1,23 @@
+# Production reverse proxy.
+# {$SITE_ADDRESS} is your domain (e.g. yourname.duckdns.org). Caddy automatically
+# obtains and renews a Let's Encrypt HTTPS certificate for it.
+
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# Backend: API, Django admin, and admin static files -> Gunicorn.
+	@backend path /api/* /admin/* /static/*
+	handle @backend {
+		# flush_interval -1 keeps Server-Sent Events (the live agent stream) unbuffered.
+		reverse_proxy web:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Everything else: the React single-page app (client-side routing).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

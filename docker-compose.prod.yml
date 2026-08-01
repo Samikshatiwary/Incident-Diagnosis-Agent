@@ -1,0 +1,100 @@
+# Production stack for the Incident Diagnosis Agent.
+#
+# Differences from the dev docker-compose.yml:
+#   - Gunicorn (not runserver); DEBUG off; migrations + collectstatic on boot.
+#   - Caddy terminates HTTPS, serves the built React SPA, and proxies /api.
+#   - No source-code bind mounts (the image is the artifact); no public DB/Redis ports.
+#   - restart: unless-stopped on every long-running service.
+#
+# Config comes from deploy/.env (copied from deploy/.env.example on the server).
+#
+#   docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --build
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  chroma:
+    image: chromadb/chroma:latest
+    volumes:
+      - chromadata:/chroma/chroma
+    restart: unless-stopped
+
+  web:
+    build: ./backend
+    # Apply migrations, collect admin static, then serve with Gunicorn.
+    # gthread workers so a long-lived SSE stream holds a thread, not a whole worker.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn incident_agent.wsgi:application
+             --bind 0.0.0.0:8000 --workers 2 --threads 4
+             --worker-class gthread --timeout 120"
+    env_file:
+      - ./deploy/.env
+    volumes:
+      # The Deploy Correlator / Code Context agents read this generated git repo.
+      - ./sample_buggy_app:/sample_buggy_app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    command: celery -A incident_agent worker --loglevel=info --concurrency=2
+    env_file:
+      - ./deploy/.env
+    volumes:
+      - ./sample_buggy_app:/sample_buggy_app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  chromadata:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,11 @@
+# Keep build contexts lean (used by deploy/web.Dockerfile at the repo root).
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+.git
+.venv
+venv
+**/.env
+sample_buggy_app/repo
+evaluation/results
