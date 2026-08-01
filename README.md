@@ -217,6 +217,18 @@ dashboard shows each agent light up in real time. It is a pure enhancement layer
 over the reasoning trail in Postgres: publishing is best-effort, and the client
 falls back to polling if the stream drops, so a lost event never blocks a result.
 
+**Signed webhook ingestion.** Real errors can flow in automatically: `POST
+/api/webhooks/sentry/` and `/api/webhooks/generic/` verify an HMAC-SHA256 signature
+over the raw request body (constant-time compare) before creating an incident and
+dispatching the pipeline. Provider-specific payloads are handled by small
+normalizers behind a shared signed-webhook base, so adding a source is one adapter.
+An empty secret disables a webhook rather than accepting unsigned traffic.
+
+**Operational analytics.** A dashboard page surfaces recurring-error detection
+(incidents grouped by the same normalized error signature the RAG agent searches
+on), per-agent latency, by-service breakdowns, and resolution/confidence metrics —
+all aggregated in the database, not in Python loops over every row.
+
 **The evaluation harness scores the baseline independently of the agent.** An early
 version marked the baseline as a miss whenever the agent errored — which would have
 flattered the comparison. Fixed before any numbers were reported.

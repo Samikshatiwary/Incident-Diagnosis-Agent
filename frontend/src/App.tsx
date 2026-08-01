@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, NavLink, Route, Routes } from "react-router-dom";
 import IncidentList from "./pages/IncidentList";
 import IncidentDetail from "./pages/IncidentDetail";
 import SubmitIncident from "./pages/SubmitIncident";
@@ -9,11 +9,16 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <Link to="/" className="brand">
-          Incident Diagnosis Agent
+          <span className="brand-mark">◆</span>
+          Incident&nbsp;Diagnosis&nbsp;Agent
         </Link>
         <nav>
-          <Link to="/">Incidents</Link>
-          <Link to="/analytics">Analytics</Link>
+          <NavLink to="/" end className="nav-link">
+            Incidents
+          </NavLink>
+          <NavLink to="/analytics" className="nav-link">
+            Analytics
+          </NavLink>
           <Link to="/submit" className="btn btn-primary">
             + Submit
           </Link>

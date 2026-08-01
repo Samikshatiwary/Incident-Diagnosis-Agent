@@ -85,11 +85,18 @@ export default function IncidentDetail() {
   }, [incidentId, reloadKey]);
 
   if (error) return <div className="error">Failed to load incident: {error}</div>;
-  if (!incident) return <div className="muted">Loading…</div>;
+  if (!incident)
+    return (
+      <div>
+        <div className="skeleton skel-line" style={{ width: "30%", height: 26 }} />
+        <div className="skeleton skel-block" />
+        <div className="skeleton skel-block" />
+      </div>
+    );
 
   return (
     <div className="detail">
-      <Link to="/" className="muted">
+      <Link to="/" className="back-link">
         ← All incidents
       </Link>
 
@@ -97,9 +104,12 @@ export default function IncidentDetail() {
         <h1>Incident #{incident.id}</h1>
         <StatusBadge status={incident.status} />
       </div>
-      <div className="muted">
+      <div className="detail-meta">
         {incident.service || "unknown service"} ·{" "}
         {new Date(incident.created_at).toLocaleString()}
+        {incident.source && incident.source !== "manual" && (
+          <span className="source-tag">via {incident.source}</span>
+        )}
       </div>
 
       <section>

@@ -58,6 +58,7 @@ export interface Incident {
   raw_error: string;
   service: string;
   status: IncidentStatus;
+  source: string;
   occurred_at: string | null;
   created_at: string;
   updated_at: string;
@@ -77,11 +78,20 @@ export interface Analytics {
   recurring: { signature: string; count: number; last_seen: string | null }[];
 }
 
+// DRF page envelope.
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
 // Compact row from GET /api/incidents/ (see IncidentListSerializer).
 export interface IncidentRow {
   id: number;
   service: string;
   status: IncidentStatus;
+  source: string;
   created_at: string;
   step_count: number;
   top_confidence: number | null;

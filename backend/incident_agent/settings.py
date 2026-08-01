@@ -120,3 +120,8 @@ CHROMA_COLLECTION = env("CHROMA_COLLECTION", default="historical_incidents")
 
 # --- Sample buggy app repo (Week 3) ---
 SAMPLE_APP_REPO_PATH = env("SAMPLE_APP_REPO_PATH", default="")
+
+# --- Webhook ingestion secrets (used to verify HMAC signatures) ---
+# Empty secret => that webhook is disabled (requests are rejected).
+WEBHOOK_SECRET = env("WEBHOOK_SECRET", default="")
+SENTRY_WEBHOOK_SECRET = env("SENTRY_WEBHOOK_SECRET", default="")

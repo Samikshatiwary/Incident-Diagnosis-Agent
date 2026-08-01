@@ -23,6 +23,8 @@ class Incident(models.Model):
 
     raw_error = models.TextField(help_text="The raw error message or stack trace as submitted.")
     service = models.CharField(max_length=255, blank=True, help_text="Service name, if known/parsed.")
+    # Where this incident came from: manual submission, or an ingestion webhook.
+    source = models.CharField(max_length=50, default="manual", db_index=True)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.RECEIVED, db_index=True
     )

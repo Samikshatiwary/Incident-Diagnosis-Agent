@@ -1,5 +1,9 @@
+import hashlib
+import hmac
+import json
 from unittest.mock import patch
 
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -33,17 +37,40 @@ class IncidentSubmitTests(APITestCase):
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         mock_delay.assert_not_called()
 
-    def test_list_returns_compact_rows(self, mock_delay):
+    def test_list_returns_paginated_compact_rows(self, mock_delay):
         Incident.objects.create(raw_error="boom", service="orders")
         url = reverse("incident-list-create")
         resp = self.client.get(url)
 
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(resp.data), 1)
-        row = resp.data[0]
+        # Paginated envelope: {count, next, previous, results}.
+        self.assertEqual(resp.data["count"], 1)
+        self.assertIsNone(resp.data["next"])
+        row = resp.data["results"][0]
         self.assertIn("step_count", row)
         self.assertEqual(row["step_count"], 0)
         self.assertIsNone(row["top_confidence"])
+
+    def test_list_paginates_at_15(self, mock_delay):
+        for _ in range(20):
+            Incident.objects.create(raw_error="boom", service="orders")
+        resp = self.client.get(reverse("incident-list-create"))
+        self.assertEqual(resp.data["count"], 20)
+        self.assertEqual(len(resp.data["results"]), 15)  # first page
+        self.assertIsNotNone(resp.data["next"])
+
+    def test_list_filters_by_status(self, mock_delay):
+        Incident.objects.create(raw_error="a", status=Incident.Status.DIAGNOSED)
+        Incident.objects.create(raw_error="b", status=Incident.Status.RESOLVED)
+        Incident.objects.create(raw_error="c", status=Incident.Status.DIAGNOSED)
+
+        resp = self.client.get(reverse("incident-list-create"), {"status": "resolved"})
+        self.assertEqual(resp.data["count"], 1)
+        self.assertEqual(resp.data["results"][0]["status"], "resolved")
+
+        # Unknown status is ignored, not an error.
+        resp = self.client.get(reverse("incident-list-create"), {"status": "bogus"})
+        self.assertEqual(resp.data["count"], 3)
 
     def test_detail_returns_status_and_trail(self, mock_delay):
         incident = Incident.objects.create(raw_error="boom", service="orders")
@@ -55,6 +82,50 @@ class IncidentSubmitTests(APITestCase):
         self.assertEqual(resp.data["steps"], [])
         self.assertIsNone(resp.data["diagnosis"])
         self.assertIsNone(resp.data["feedback"])
+
+
+@override_settings(WEBHOOK_SECRET="testsecret")
+@patch("incidents.views.run_diagnosis_pipeline.delay")
+class GenericWebhookTests(APITestCase):
+    def _sign(self, body: bytes) -> str:
+        return "sha256=" + hmac.new(b"testsecret", body, hashlib.sha256).hexdigest()
+
+    def test_valid_signature_creates_incident(self, mock_delay):
+        body = json.dumps({"raw_error": "KeyError: 'x'", "service": "billing"}).encode()
+        resp = self.client.post(
+            reverse("webhook-generic"),
+            data=body,
+            content_type="application/json",
+            HTTP_X_SIGNATURE_256=self._sign(body),
+        )
+        self.assertEqual(resp.status_code, status.HTTP_202_ACCEPTED)
+        incident = Incident.objects.get(pk=resp.data["id"])
+        self.assertEqual(incident.source, "webhook")
+        self.assertEqual(incident.service, "billing")
+        mock_delay.assert_called_once_with(incident.id)
+
+    def test_bad_signature_rejected(self, mock_delay):
+        body = json.dumps({"raw_error": "boom"}).encode()
+        resp = self.client.post(
+            reverse("webhook-generic"),
+            data=body,
+            content_type="application/json",
+            HTTP_X_SIGNATURE_256="sha256=deadbeef",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Incident.objects.count(), 0)
+        mock_delay.assert_not_called()
+
+    def test_empty_error_unprocessable(self, mock_delay):
+        body = json.dumps({"service": "billing"}).encode()
+        resp = self.client.post(
+            reverse("webhook-generic"),
+            data=body,
+            content_type="application/json",
+            HTTP_X_SIGNATURE_256=self._sign(body),
+        )
+        self.assertEqual(resp.status_code, status.HTTP_422_UNPROCESSABLE_ENTITY)
+        mock_delay.assert_not_called()
 
 
 class AnalyticsTests(APITestCase):

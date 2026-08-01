@@ -29,8 +29,8 @@ export default function SubmitIncident() {
     <div>
       <h1>Submit an incident</h1>
       <p className="muted">
-        Paste a stack trace or error message. The agent pipeline (Week 2) will
-        diagnose it; for now the incident is persisted and shown with an empty trail.
+        Paste a stack trace or error message. The agent pipeline will diagnose it and
+        you'll be taken to its live reasoning trail.
       </p>
 
       <form onSubmit={handleSubmit} className="form">

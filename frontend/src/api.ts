@@ -7,6 +7,7 @@ import type {
   FeedbackPayload,
   Incident,
   IncidentRow,
+  Paginated,
   SubmitPayload,
   SubmitResponse,
 } from "./types";
@@ -41,9 +42,11 @@ export async function getIncident(id: number): Promise<Incident> {
   return handle<Incident>(res);
 }
 
-export async function listIncidents(): Promise<IncidentRow[]> {
-  const res = await fetch(`${BASE}/incidents/`);
-  return handle<IncidentRow[]>(res);
+export async function listIncidents(page = 1, status = ""): Promise<Paginated<IncidentRow>> {
+  const params = new URLSearchParams({ page: String(page) });
+  if (status) params.set("status", status);
+  const res = await fetch(`${BASE}/incidents/?${params}`);
+  return handle<Paginated<IncidentRow>>(res);
 }
 
 export async function getAnalytics(): Promise<Analytics> {

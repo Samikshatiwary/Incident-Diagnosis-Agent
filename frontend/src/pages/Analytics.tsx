@@ -40,7 +40,18 @@ export default function Analytics() {
   }, []);
 
   if (error) return <div className="error">Failed to load analytics: {error}</div>;
-  if (!data) return <div className="muted">Loading…</div>;
+  if (!data)
+    return (
+      <div>
+        <div className="skeleton skel-line" style={{ width: "25%", height: 26 }} />
+        <div className="stat-grid">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="skeleton skel-block" style={{ height: 92 }} />
+          ))}
+        </div>
+        <div className="skeleton skel-block" style={{ height: 200 }} />
+      </div>
+    );
 
   const confidencePct =
     data.mean_confidence != null ? `${Math.round(data.mean_confidence * 100)}%` : "—";
@@ -49,7 +60,9 @@ export default function Analytics() {
 
   return (
     <div>
-      <h1>Analytics</h1>
+      <div className="page-head">
+        <h1>Analytics</h1>
+      </div>
 
       <div className="stat-grid">
         <StatTile label="Total incidents" value={String(data.totals.incidents)} />
@@ -71,28 +84,30 @@ export default function Analytics() {
         {data.recurring.length === 0 ? (
           <p className="muted">No error signature has recurred yet.</p>
         ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Error signature</th>
-                <th>Occurrences</th>
-                <th>Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.recurring.map((r) => (
-                <tr key={r.signature}>
-                  <td className="sig-cell">{r.signature}</td>
-                  <td>
-                    <span className="recur-count">×{r.count}</span>
-                  </td>
-                  <td className="muted">
-                    {r.last_seen ? new Date(r.last_seen).toLocaleDateString() : "—"}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Error signature</th>
+                  <th>Occurrences</th>
+                  <th>Last seen</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.recurring.map((r) => (
+                  <tr key={r.signature}>
+                    <td className="sig-cell">{r.signature}</td>
+                    <td>
+                      <span className="recur-count">×{r.count}</span>
+                    </td>
+                    <td className="muted">
+                      {r.last_seen ? new Date(r.last_seen).toLocaleDateString() : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

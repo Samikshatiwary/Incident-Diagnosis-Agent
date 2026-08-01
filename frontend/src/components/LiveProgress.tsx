@@ -24,7 +24,7 @@ export default function LiveProgress({ live }: { live: LiveState }) {
             : state?.status === "running"
               ? "live-running"
               : "live-pending";
-        const icon = state?.status === "done" ? "✓" : state?.status === "running" ? "●" : "○";
+        const icon = state?.status === "done" ? "✓" : "";
         return (
           <li key={key} className={`live-row ${cls}`}>
             <span className="live-icon">{icon}</span>

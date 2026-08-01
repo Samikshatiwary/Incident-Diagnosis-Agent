@@ -10,15 +10,18 @@ and the client polls the detail endpoint for results.
 import json
 import time
 
+from django.conf import settings
 from django.http import StreamingHttpResponse
 from rest_framework import status
 from rest_framework.generics import RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from agents import events
 from agents.tasks import promote_feedback_to_kb, run_diagnosis_pipeline
 
+from . import webhooks
 from .analytics import compute_analytics
 from .models import Incident, IncidentFeedback
 from .serializers import (
@@ -29,8 +32,16 @@ from .serializers import (
 )
 
 
+class IncidentListPagination(PageNumberPagination):
+    """15 incidents per page; clients may request up to 100 via ?page_size=."""
+
+    page_size = 15
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class IncidentListCreateView(APIView):
-    """GET: list incidents (compact rows).  POST: submit a new incident."""
+    """GET: list incidents (paginated compact rows).  POST: submit a new incident."""
 
     def get(self, request):
         incidents = (
@@ -38,8 +49,17 @@ class IncidentListCreateView(APIView):
             .prefetch_related("steps")
             .select_related("diagnosis")
         )
-        serializer = IncidentListSerializer(incidents, many=True)
-        return Response(serializer.data)
+        # Optional ?status= filter; ignore unknown values rather than erroring.
+        status_filter = request.query_params.get("status")
+        valid_statuses = {choice[0] for choice in Incident.Status.choices}
+        if status_filter in valid_statuses:
+            incidents = incidents.filter(status=status_filter)
+
+        paginator = IncidentListPagination()
+        page = paginator.paginate_queryset(incidents, request, view=self)
+        serializer = IncidentListSerializer(page, many=True)
+        # Returns {count, next, previous, results}.
+        return paginator.get_paginated_response(serializer.data)
 
     def post(self, request):
         serializer = IncidentSubmitSerializer(data=request.data)
@@ -83,6 +103,90 @@ class AnalyticsView(APIView):
 
     def get(self, request):
         return Response(compute_analytics())
+
+
+def _ingest_incident(raw_error: str, service: str, source: str):
+    """Create an incident from a webhook and dispatch the pipeline."""
+    incident = Incident.objects.create(
+        raw_error=raw_error,
+        service=service,
+        source=source,
+        status=Incident.Status.RECEIVED,
+    )
+    run_diagnosis_pipeline.delay(incident.id)
+    return incident
+
+
+class _SignedWebhookView(APIView):
+    """
+    Base for signature-verified ingestion webhooks.
+
+    Reads the RAW body for HMAC verification (never request.data — the signature
+    is over the exact bytes sent). Subclasses set the secret, signature header,
+    and normalizer.
+    """
+
+    secret_setting: str = ""
+    signature_header: str = ""
+    signature_prefix: str = ""
+    source: str = "webhook"
+
+    def normalize(self, payload: dict) -> dict:  # pragma: no cover - overridden
+        raise NotImplementedError
+
+    def post(self, request):
+        secret = getattr(settings, self.secret_setting, "")
+        if not secret:
+            return Response(
+                {"detail": f"{self.source} webhook is not configured."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        body = request.body  # raw bytes; do NOT touch request.data first
+        provided = request.headers.get(self.signature_header)
+        if not webhooks.valid_signature(secret, body, provided, prefix=self.signature_prefix):
+            return Response({"detail": "Invalid signature."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        try:
+            payload = json.loads(body or b"{}")
+        except json.JSONDecodeError:
+            return Response({"detail": "Body is not valid JSON."}, status=status.HTTP_400_BAD_REQUEST)
+
+        normalized = self.normalize(payload)
+        if not normalized.get("raw_error"):
+            return Response(
+                {"detail": "Could not extract an error from the payload."},
+                status=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            )
+
+        incident = _ingest_incident(normalized["raw_error"], normalized.get("service", ""), self.source)
+        return Response(
+            {"id": incident.id, "status": incident.status, "source": incident.source},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class GenericWebhookView(_SignedWebhookView):
+    """POST /api/webhooks/generic/ — provider-agnostic {raw_error, service}."""
+
+    secret_setting = "WEBHOOK_SECRET"
+    signature_header = "X-Signature-256"
+    signature_prefix = "sha256="
+    source = "webhook"
+
+    def normalize(self, payload):
+        return webhooks.normalize_generic(payload)
+
+
+class SentryWebhookView(_SignedWebhookView):
+    """POST /api/webhooks/sentry/ — reconstructs a traceback from a Sentry event."""
+
+    secret_setting = "SENTRY_WEBHOOK_SECRET"
+    signature_header = "Sentry-Hook-Signature"
+    source = "sentry"
+
+    def normalize(self, payload):
+        return webhooks.normalize_sentry(payload)
 
 
 STREAM_TIMEOUT_SECONDS = 180
